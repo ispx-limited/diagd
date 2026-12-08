@@ -1,15 +1,19 @@
 site_name: diagd
-site_description: A network test server for CPE broadband diagnostics, implementing the server side of TR-143 and TR-471.
+site_description: diagd is an open source TR-143 and TR-471 (UDPST) test server for CPE speed tests, with live progress for any ACS.
 site_url: https://docs.diagd.ispx.co/
 copyright: Copyright &copy; ISPX LIMITED
 
 theme:
   name: shadcn
+  custom_dir: overrides
   icon: assets/images/ispx-icon.png
   topbar_sections: false
   pygments_style:
     light: shadcn-light
     dark: github-dark
+
+extra:
+  product_url: https://ispx.co/diagd
 
 plugins:
   - search
