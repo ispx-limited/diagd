@@ -1,4 +1,5 @@
 ---
+title: "diagd docs: open source TR-143 and TR-471 test server"
 hide:
   - toc
 ---
