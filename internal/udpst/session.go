@@ -404,11 +404,9 @@ func (s *session) runUpstream() {
 		}
 	}
 
-	// Fold in the final partial sub-interval.
-	a.maybeRoll(time.Now(), 0, 0)
-	if mbps := s.subIntervalMbps(a.saved); mbps > maxMbps {
-		maxMbps = mbps
-	}
+	// The maximum covers complete sub-intervals only, as the client reports
+	// it. The stop exchange after the last one runs at whatever rate the
+	// controller has climbed to and would overstate the result.
 	s.logSummary("upstream", testStart, maxMbps, totalDG, totalLoss)
 }
 

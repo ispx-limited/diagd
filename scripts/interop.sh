@@ -59,8 +59,23 @@ check_summary() {
     echo "ok: $label (delivered $delivered%)"
 }
 
-check_summary "downstream" "$(run_udpst -d -t 5 -B 1000 -p "$PORT" 127.0.0.1)"
-check_summary "upstream" "$(run_udpst -u -t 5 -B 1000 -p "$PORT" 127.0.0.1)"
+# The test complete event's max_mbps is the client's maximum, truncated.
+check_max() {
+    local label=$1 out=$2 client server
+    client=$(echo "$out" | grep "Maximum Mbps(L3/IP)" | sed 's/.*Maximum Mbps(L3\/IP): *//; s/ .*//')
+    server=$(grep "direction=$label" "$WORK/server.log" | tail -1 | sed 's/.*max_mbps=//; s/ .*//')
+    [ -n "$client" ] && [ -n "$server" ] || fail "$label: no maximum to compare ($out)"
+    awk -v c="$client" -v s="$server" 'BEGIN { exit (s == int(c)) ? 0 : 1 }' \
+        || fail "$label: event max_mbps $server, client maximum $client"
+    echo "ok: $label event maximum ($server Mbps)"
+}
+
+out=$(run_udpst -d -t 5 -B 1000 -p "$PORT" 127.0.0.1)
+check_summary "downstream" "$out"
+check_max "downstream" "$out"
+out=$(run_udpst -u -t 5 -B 1000 -p "$PORT" 127.0.0.1)
+check_summary "upstream" "$out"
+check_max "upstream" "$out"
 check_summary "downstream two connections" \
     "$(run_udpst -d -t 5 -B 1000 -p "$PORT" 127.0.0.1 127.0.0.1)"
 check_summary "downstream authenticated" \
@@ -77,7 +92,7 @@ echo "$out" | grep -q "Max bandwidth option required" \
 echo "ok: bandwidth requirement"
 
 out=$(run_udpst -d -t 5 -a wrongkey -p "$AUTH_PORT" 127.0.0.1 || true)
-echo "$out" | grep -q "Authentication failure" \
+echo "$out" | grep -Eq "Authentication (failure|verification failed)" \
     || fail "wrong key was not rejected ($out)"
 echo "ok: authentication rejection"
 
