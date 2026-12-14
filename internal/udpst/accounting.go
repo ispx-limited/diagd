@@ -179,14 +179,10 @@ func (a *rxAccounting) trialInput() trialInput {
 
 // maybeRoll closes the active sub-interval when its period has elapsed
 // (within half a trial interval, as the reference implementation does).
-// Passing a zero subInt forces a roll for the end of the test.
 func (a *rxAccounting) maybeRoll(now time.Time, subInt, trialInt time.Duration) {
 	elapsed := now.Sub(a.subStart)
-	if subInt > 0 && elapsed <= subInt-trialInt/2 {
+	if elapsed <= subInt-trialInt/2 {
 		return
-	}
-	if a.sub.RxDatagrams == 0 && subInt == 0 {
-		return // nothing to save in the final partial sub-interval
 	}
 	a.accumMs += uint32(elapsed.Milliseconds())
 	a.sub.DeltaTime = uint32(elapsed.Microseconds())
