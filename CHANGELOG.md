@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/ispx-limited/diagd/compare/v0.2.0...v0.2.1) (2026-12-14)
+
+
+### Fixed
+
+* **tr471:** an upstream test's max_mbps matches what the client reports ([#21](https://github.com/ispx-limited/diagd/issues/21)) ([45ff2c5](https://github.com/ispx-limited/diagd/commit/45ff2c513e3589853b5a762d8585d54fe3b82590))
+
 ## [0.2.0](https://github.com/ispx-limited/diagd/compare/v0.1.0...v0.2.0) (2026-08-21)
 
 
