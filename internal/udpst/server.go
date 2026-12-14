@@ -28,12 +28,13 @@ type Config struct {
 	// clients must state a requirement. 0 disables admission control.
 	MaxBandwidthMbps int
 
-	// Jumbo permits datagram sizes requiring jumbo frames, needed for
-	// rates above about 1 Gbps. Clients must request the same setting.
+	// Jumbo permits clients to request datagram sizes requiring jumbo
+	// frames, needed for rates above about 1 Gbps. When false, clients
+	// that request them are refused.
 	Jumbo bool
 
-	// TraditionalMTU restricts payloads to a 1500 byte MTU. Clients must
-	// request the same setting.
+	// TraditionalMTU refuses clients that do not restrict payloads to a
+	// 1500 byte MTU. When false, clients may request either.
 	TraditionalMTU bool
 
 	// MaxTestSeconds clamps the client-requested test duration.
@@ -58,10 +59,10 @@ type Config struct {
 // Server answers udpst setup requests on a control socket and runs each
 // accepted test on its own session socket.
 type Server struct {
-	cfg   Config
-	log   *slog.Logger
-	conn  *net.UDPConn
-	table *RateTable
+	cfg    Config
+	log    *slog.Logger
+	conn   *net.UDPConn
+	tables [2][2]*RateTable // by client jumbo and traditional MTU options
 
 	mu       sync.Mutex
 	usedUS   int // Mbps allocated to upstream tests
@@ -98,11 +99,15 @@ func NewServer(conn *net.UDPConn, cfg Config) *Server {
 		cfg:      cfg,
 		log:      cfg.Log,
 		conn:     conn,
-		table:    BuildRateTable(cfg.Jumbo, cfg.TraditionalMTU),
 		nextPort: cfg.TestPortMin,
 	}
 	if s.log == nil {
 		s.log = slog.Default()
+	}
+	for j := range 2 {
+		for t := range 2 {
+			s.tables[j][t] = BuildRateTable(j == 1, t == 1)
+		}
 	}
 	return s
 }
@@ -207,11 +212,16 @@ func (s *Server) handleSetup(req *SetupPDU, raw []byte, peer netip.AddrPort) {
 		reject(SetupRespMCInvPar)
 		return
 	}
-	if (req.Modifiers&modJumbo != 0) != s.cfg.Jumbo {
+	// Both ends build the sending rate table from the client's options, so
+	// the server follows them rather than requiring a match: firmware sets
+	// them differently and one server has to test them all.
+	jumbo := req.Modifiers&modJumbo != 0
+	tradMTU := req.Modifiers&modTraditionalMTU != 0
+	if jumbo && !s.cfg.Jumbo {
 		reject(SetupRespBadJumbo)
 		return
 	}
-	if (req.Modifiers&modTraditionalMTU != 0) != s.cfg.TraditionalMTU {
+	if !tradMTU && s.cfg.TraditionalMTU {
 		reject(SetupRespBadTMTU)
 		return
 	}
@@ -261,6 +271,7 @@ func (s *Server) handleSetup(req *SetupPDU, raw []byte, peer netip.AddrPort) {
 
 	sess := &session{
 		srv:        s,
+		table:      s.tables[boolByte(jumbo)][boolByte(tradMTU)],
 		conn:       sessConn,
 		setupPeer:  peer,
 		pver:       req.ProtocolVer,

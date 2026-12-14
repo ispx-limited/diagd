@@ -5,6 +5,7 @@ set -euo pipefail
 
 PORT=${PORT:-24699}
 AUTH_PORT=$((PORT - 1))
+NOJUMBO_PORT=$((PORT - 2))
 UDPST_REPO=${UDPST_REPO:-https://github.com/BroadbandForum/obudpst.git}
 WORK=$(mktemp -d)
 SERVER_PIDS=()
@@ -43,6 +44,9 @@ SERVER_PIDS+=($!)
 "$WORK/diagd" serve -http "" -echo "" -ops "" -tr471 "127.0.0.1:$AUTH_PORT" \
     -tr471-key interoptest >"$WORK/server-auth.log" 2>&1 &
 SERVER_PIDS+=($!)
+"$WORK/diagd" serve -http "" -echo "" -ops "" -tr471 "127.0.0.1:$NOJUMBO_PORT" \
+    -tr471-jumbo=false >"$WORK/server-nojumbo.log" 2>&1 &
+SERVER_PIDS+=($!)
 sleep 1
 
 run_udpst() {
@@ -76,6 +80,10 @@ check_max "downstream" "$out"
 out=$(run_udpst -u -t 5 -B 1000 -p "$PORT" 127.0.0.1)
 check_summary "upstream" "$out"
 check_max "upstream" "$out"
+check_summary "downstream traditional MTU" \
+    "$(run_udpst -d -j -T -t 5 -B 1000 -p "$PORT" 127.0.0.1)"
+check_summary "upstream traditional MTU" \
+    "$(run_udpst -u -j -T -t 5 -B 1000 -p "$PORT" 127.0.0.1)"
 check_summary "downstream two connections" \
     "$(run_udpst -d -t 5 -B 1000 -p "$PORT" 127.0.0.1 127.0.0.1)"
 check_summary "downstream authenticated" \
@@ -95,5 +103,12 @@ out=$(run_udpst -d -t 5 -a wrongkey -p "$AUTH_PORT" 127.0.0.1 || true)
 echo "$out" | grep -Eq "Authentication (failure|verification failed)" \
     || fail "wrong key was not rejected ($out)"
 echo "ok: authentication rejection"
+
+out=$(run_udpst -d -t 5 -p "$NOJUMBO_PORT" 127.0.0.1 || true)
+echo "$out" | grep -q "jumbo datagram size option does not match" \
+    || fail "jumbo client was not refused ($out)"
+echo "ok: jumbo refusal"
+check_summary "downstream without jumbo" \
+    "$(run_udpst -d -j -t 5 -p "$NOJUMBO_PORT" 127.0.0.1)"
 
 echo "PASS: all interoperability tests"
