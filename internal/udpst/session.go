@@ -40,6 +40,7 @@ type testParams struct {
 // socket, then runs the upstream or downstream engine.
 type session struct {
 	srv        *Server
+	table      *RateTable
 	conn       *net.UDPConn
 	setupPeer  netip.AddrPort
 	pver       uint16
@@ -143,7 +144,7 @@ func (s *session) awaitActivation() bool {
 		}
 		if !s.downstream {
 			// Upstream: the client transmits exactly the row we provide.
-			resp.SR = s.srv.table.Rows[s.initialIndex()]
+			resp.SR = s.table.Rows[s.initialIndex()]
 		} else {
 			resp.SR = Rate{}
 		}
@@ -209,7 +210,7 @@ func (s *session) police(req *TestActPDU) {
 	p.subInt = time.Duration(subMs) * time.Millisecond
 
 	p.srIndexConf = -1
-	if req.SRIndexConf != srIndexAuto && int(req.SRIndexConf) < len(s.srv.table.Rows) {
+	if req.SRIndexConf != srIndexAuto && int(req.SRIndexConf) < len(s.table.Rows) {
 		p.srIndexConf = int(req.SRIndexConf)
 	}
 	p.indexIsStart = req.Modifiers&taModStartIndex != 0
@@ -255,7 +256,7 @@ func (s *session) setTrafficClass(tc int) error {
 
 func (s *session) newRateController() *rateController {
 	return &rateController{
-		table:          s.srv.table,
+		table:          s.table,
 		algo:           s.p.algo,
 		index:          s.initialIndex(),
 		srIndexConf:    s.p.srIndexConf,
@@ -358,7 +359,7 @@ func (s *session) runUpstream() {
 			st.RxStopped = boolByte(now.Sub(lastRx) > noTrafficWarning)
 			statusSeq++
 			st.SeqNo = statusSeq
-			st.SR = s.srv.table.Rows[rc.index]
+			st.SR = s.table.Rows[rc.index]
 			st.AuthMode = s.authMode
 			st.legacy = s.pver < ProtocolVer
 			totalLoss += uint64(st.SeqErrLoss)
@@ -639,7 +640,7 @@ func (s *session) sendLoop(index *atomic.Int64, echo *atomic.Pointer[echoState],
 			continue
 		}
 
-		row := s.srv.table.Rows[index.Load()]
+		row := s.table.Rows[index.Load()]
 		now = time.Now()
 
 		type due struct {

@@ -56,6 +56,16 @@ behind it, then enforce that with admission control:
   test uses one slot per TCP connection, so set this comfortably above
   the largest NumberOfConnections you provision.
 
+A TR-471 client states whether it uses jumbo datagram sizes and whether
+it restricts datagrams to a 1500 byte MTU, and firmware differs on both:
+prplOS, for one, sends the 1500 byte option by default. diagd builds the
+sending rate table each client asks for, so one instance tests them all.
+`-tr471-jumbo=false` refuses clients that ask for jumbo sizes and
+`-tr471-traditional-mtu` refuses clients that do not restrict themselves
+to 1500 bytes; use them only when the path to the server cannot carry
+what they exclude. The OB-UDPST reference server instead refuses any
+client whose options differ from its own.
+
 TR-143 itself warns that concurrent tests skew each other. Admission
 control bounds the damage, but scheduling at the controller (spreading
 tests over time and over instances) is what actually prevents it.
