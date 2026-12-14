@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/ispx-limited/diagd/compare/v0.2.1...v0.3.0) (2026-12-14)
+
+
+### Added
+
+* **tr471:** one server tests clients with any jumbo and MTU options ([#24](https://github.com/ispx-limited/diagd/issues/24)) ([f21de0a](https://github.com/ispx-limited/diagd/commit/f21de0ad1633813671be58ddf7862b9252d5a946))
+
 ## [0.2.1](https://github.com/ispx-limited/diagd/compare/v0.2.0...v0.2.1) (2026-12-14)
 
 
